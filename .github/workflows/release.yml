@@ -1,0 +1,53 @@
+# Pushing a version tag (e.g. `git tag v0.1.0; git push origin v0.1.0`) builds the single-file
+# exes on GitHub's Windows runners and attaches them to a GitHub Release for that tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build single-file exes
+        shell: pwsh
+        run: ./publish.ps1
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -Filter *.exe | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content dist/SHA256SUMS.txt
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: HealthLens ${{ github.ref_name }}
+          body: |
+            **Download `HealthLens.exe` and double-click it.** No install and no .NET needed (Windows 10/11, 64-bit).
+
+            HealthLens is read-only: it reads Windows logs, crash reports and hardware sensors, then tells you what's wrong. It never changes a setting.
+            Click **Restart as administrator** in the app for the full scan.
+
+            - `HealthLens.exe`: the desktop app
+            - `HealthLens-cli.exe`: the command-line scanner (`HealthLens-cli.exe --help`)
+            - `SHA256SUMS.txt`: checksums for both
+
+            The exe isn't code-signed yet, so Windows SmartScreen may warn on first launch: choose **More info → Run anyway**.
+          files: |
+            dist/HealthLens.exe
+            dist/HealthLens-cli.exe
+            dist/SHA256SUMS.txt

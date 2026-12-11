@@ -32,7 +32,19 @@ The **Live events** tab watches the System and Application logs and translates n
 
 **History:** every scan is saved to `%LOCALAPPDATA%\HealthLens\History` (the newest 100 are kept). The History tab shows the health score over time, and lists what is new, worse or fixed since the previous scan. New problems also get a NEW badge on the Findings tab.
 
-## Run it
+## Download
+
+Get `HealthLens.exe` from the [latest release](https://github.com/TalonEye/HealthLens/releases/latest) and double-click it. You don't need to install it or .NET (Windows 10/11, 64-bit). The exe isn't code-signed yet, so SmartScreen may ask you to confirm the first time (**More info → Run anyway**).
+
+## Build a release
+
+```powershell
+.\publish.ps1
+```
+
+This writes the single-file `HealthLens.exe` and `HealthLens-cli.exe` to `dist\`. Pushing a version tag (`git tag v0.2.0; git push origin v0.2.0`) makes GitHub Actions build both and attach them to a GitHub Release.
+
+## Run from source
 
 Requires the .NET 8 SDK (or newer) on Windows 10/11.
 

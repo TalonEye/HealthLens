@@ -11,6 +11,17 @@
     <Product>HealthLens</Product>
     <Description>Read-only Windows health scanner</Description>
     <Version>0.1.0</Version>
+    <Company>TalonEye</Company>
+  </PropertyGroup>
+
+  <!-- Release build: one self-contained HealthLens.exe that runs without installing .NET.
+       Used by `dotnet publish -c Release -r win-x64` (see publish.ps1 and .github/workflows/release.yml). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
   </PropertyGroup>
 
   <ItemGroup>

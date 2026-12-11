@@ -20,7 +20,17 @@ A **read-only** Windows health scanner. It reads the PC's logs, crash reports an
 | **Windows & security** | Out-of-support Windows version, days since last update, pending reboot, Windows Update disabled, antivirus/firewall/UAC/Secure Boot, SMBv1, Remote Desktop/NLA, plain-text auto-logon password. |
 | **Performance** | Uptime, startup programs (including broken entries), Game Mode, GPU scheduling. |
 
-The **Live monitor** tab shows CPU, memory, disk and network in real time, plus the top processes. It also watches the System and Application logs and translates new problems as soon as Windows records them.
+The **Live monitor** tab shows CPU, memory, disk, GPU and network in real time, and lists every running process with its CPU, memory, disk I/O, GPU, open connections, threads and handles. Click a process to see:
+
+- **What it's using right now**: its share of the CPU, how much of your RAM it holds, disk read/write rates, its busiest GPU engine and video memory, and its network connections.
+- **What it's holding in memory**: a walk of its address space, split into heaps & private data, program code (EXE & DLLs), mapped files & shared memory, and thread stacks, with committed vs reserved sizes. It also lists the largest loaded modules and mapped files.
+- Its busiest threads, open TCP/UDP connections, file path, command line, parent process, user, elevation and start time.
+
+Processes are opened with query/read rights only. Some system processes reveal less unless HealthLens runs as administrator. Windows doesn't expose per-process network bandwidth without kernel tracing, so the app shows each process's connections instead.
+
+The **Live events** tab watches the System and Application logs and translates new problems as soon as Windows records them.
+
+**History:** every scan is saved to `%LOCALAPPDATA%\HealthLens\History` (the newest 100 are kept). The History tab shows the health score over time, and lists what is new, worse or fixed since the previous scan. New problems also get a NEW badge on the Findings tab.
 
 ## Run it
 

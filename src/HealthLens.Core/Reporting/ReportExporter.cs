@@ -26,7 +26,7 @@ public static class ReportExporter
             </style></head><body>
             """);
         sb.Append($"<h1>HealthLens report: {E(r.MachineName)}</h1>");
-        sb.Append($"<div class='meta'>Scanned {r.StartedAt:yyyy-MM-dd HH:mm} · took {r.Duration.TotalSeconds:0}s · {(r.WasElevated ? "administrator" : "standard user")} · {r.Logs.Count} event logs · {r.ScannedFiles.Count} files</div>");
+        sb.Append($"<div class='meta'>Scanned {r.StartedAt:yyyy-MM-dd HH:mm} · took {r.Duration.TotalSeconds:0}s · {(r.WasElevated ? "administrator" : "standard user")} · {r.LogCoverage} · {r.ScannedFiles.Count} files</div>");
         sb.Append("<div class='tiles'>");
         sb.Append($"<div class='tile'><b>{r.HealthScore}</b>Health score</div>");
         sb.Append($"<div class='tile'><b style='color:#d1242f'>{r.Count(Severity.Critical)}</b>Critical</div>");
@@ -50,7 +50,7 @@ public static class ReportExporter
         var sb = new StringBuilder();
         sb.AppendLine($"HealthLens report: {r.MachineName}   {r.StartedAt:yyyy-MM-dd HH:mm}   ({r.Duration.TotalSeconds:0}s, {(r.WasElevated ? "admin" : "standard user")})");
         sb.AppendLine($"Health score {r.HealthScore}/100   Critical {r.Count(Severity.Critical)}   Warnings {r.Count(Severity.Warning)}   Info {r.Count(Severity.Info)}   Good {r.Count(Severity.Good)}");
-        sb.AppendLine($"Event logs scanned: {r.Logs.Count}   Files examined: {r.ScannedFiles.Count}");
+        sb.AppendLine($"Event logs: {r.LogCoverage}   Files examined: {r.ScannedFiles.Count}");
         sb.AppendLine(new string('=', 100));
         foreach (var f in r.Findings)
         {

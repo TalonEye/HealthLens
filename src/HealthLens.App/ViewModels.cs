@@ -141,7 +141,7 @@ public sealed class MainViewModel : Observable
     public string LogsHeader => Result is null ? "Logs scanned" : $"Logs scanned ({Result.Logs.Count})";
     public string FilesHeader => Result is null ? "Files examined" : $"Files examined ({Result.ScannedFiles.Count})";
     public string ScanSummary => Result is null ? "" :
-        $"Last scan {Result.StartedAt:HH:mm} · {Result.Duration.TotalSeconds:0}s · {Result.Logs.Count} event logs · {Result.ScannedFiles.Count} crash/report files · {(Result.WasElevated ? "administrator" : "standard user")}";
+        $"Last scan {Result.StartedAt:HH:mm} · {Result.Duration.TotalSeconds:0}s · {Result.LogCoverage} · {Result.ScannedFiles.Count} files · {(Result.WasElevated ? "administrator" : "standard user")}";
 
     public bool IsElevated { get; } = Env.IsElevated();
     public bool ShowAdminButton => !IsElevated;

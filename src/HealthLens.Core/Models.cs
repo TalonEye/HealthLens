@@ -60,6 +60,17 @@ public sealed class ScanResult
 
     public int Count(Severity s) => Findings.Count(f => f.Severity == s);
 
+    /// <summary>One-line description of event log coverage, e.g. "135 event logs with activity (88 need admin)".</summary>
+    public string LogCoverage
+    {
+        get
+        {
+            var read = Logs.Count(l => l.Accessible);
+            var blocked = Logs.Count - read;
+            return $"{read} event logs with activity" + (blocked > 0 ? $" ({blocked} need admin)" : "");
+        }
+    }
+
     /// <summary>Simple 0-100 health score derived from findings.</summary>
     public int HealthScore => Math.Clamp(100 - Count(Severity.Critical) * 15 - Count(Severity.Warning) * 4, 0, 100);
 }

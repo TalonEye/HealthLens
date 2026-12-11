@@ -14,10 +14,17 @@ public sealed class StorageCheck : IDiagnosticCheck
     public IEnumerable<Finding> Run(ScanContext ctx, CancellationToken ct)
     {
         var findings = new List<Finding>();
-        var disks = Wmi.TryQuery("SELECT DeviceId, FriendlyName, MediaType, BusType, HealthStatus, OperationalStatus, Size FROM MSFT_PhysicalDisk", StorageNs) ?? new();
+        var disks = Wmi.TryQuery("SELECT DeviceId, ObjectId, FriendlyName, MediaType, BusType, HealthStatus, OperationalStatus, Size FROM MSFT_PhysicalDisk", StorageNs) ?? new();
+        // Each disk's SMART-style counters are linked to it by association (admin only). Keyed by the disk's DeviceId.
         var reliability = new Dictionary<string, System.Management.ManagementBaseObject>();
-        foreach (var r in Wmi.TryQuery("SELECT DeviceId, Temperature, TemperatureMax, Wear, ReadErrorsUncorrected, PowerOnHours FROM MSFT_StorageReliabilityCounter", StorageNs) ?? new())
-            reliability[r.Str("DeviceId")] = r;
+        foreach (var d in disks)
+        {
+            var objectId = d.Str("ObjectId");
+            if (string.IsNullOrEmpty(objectId)) continue;
+            var escaped = objectId.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            var r = Wmi.TryQuery($"ASSOCIATORS OF {{MSFT_PhysicalDisk.ObjectId=\"{escaped}\"}} WHERE ResultClass = MSFT_StorageReliabilityCounter", StorageNs)?.FirstOrDefault();
+            if (r is not null) reliability[d.Str("DeviceId")] = r;
+        }
         bool anySsd = false;
         var healthy = new List<string>();
 
@@ -49,7 +56,7 @@ public sealed class StorageCheck : IDiagnosticCheck
                     Recommendation = "Back up your data and check the drive with the manufacturer's tool or CrystalDiskInfo.",
                     Source = "MSFT_PhysicalDisk.HealthStatus",
                 });
-            else if (health == 0) healthy.Add(label);
+            var line = label;
 
             if (reliability.TryGetValue(id, out var r))
             {
@@ -58,6 +65,11 @@ public sealed class StorageCheck : IDiagnosticCheck
                 var wear = r.Get<byte>("Wear");
                 var rerr = r.Get<ulong>("ReadErrorsUncorrected");
                 var hours = r.Get<uint>("PowerOnHours");
+                var facts = new List<string>();
+                if (temp > 0) facts.Add($"{temp}°C");
+                if (media != "HDD" && (wear > 0 || bus == "NVMe")) facts.Add($"{wear}% worn");
+                if (hours > 0) facts.Add($"{hours:N0} h powered on");
+                if (facts.Count > 0) line += "  " + string.Join(", ", facts);
                 var limit = media == "HDD" ? 55 : 70;
                 if (temp > 0 && temp >= limit)
                     findings.Add(new Finding
@@ -87,6 +99,7 @@ public sealed class StorageCheck : IDiagnosticCheck
                         Source = "MSFT_StorageReliabilityCounter",
                     });
             }
+            if (health == 0) healthy.Add(line);
         }
 
         // Legacy SMART predict-failure flag (admin only).
@@ -161,12 +174,16 @@ public sealed class StorageCheck : IDiagnosticCheck
             });
         }
 
-        if (healthy.Count > 0 && !findings.Any(f => f.Severity <= Severity.Warning && f.Category == Categories.Storage))
+        // Drive hardware health is reported on its own, even when a drive is low on space.
+        if (healthy.Count > 0)
             findings.Add(new Finding
             {
                 Severity = Severity.Good, Category = Categories.Storage,
-                Title = $"{Fmt.Plural(healthy.Count, "drive")} reported healthy",
-                Detail = "Windows reports all physical drives as healthy and none are low on space.",
+                Title = healthy.Count == disks.Count
+                    ? $"All {Fmt.Plural(healthy.Count, "drive")} report healthy hardware"
+                    : $"{Fmt.Plural(healthy.Count, "drive")} report healthy hardware",
+                Detail = "Windows reports no hardware health problems for these drives." +
+                         (reliability.Count > 0 ? " Temperature, wear and power-on time come from the drives' own counters." : ""),
                 Evidence = healthy,
             });
         return findings;

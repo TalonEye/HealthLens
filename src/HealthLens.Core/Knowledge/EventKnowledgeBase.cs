@@ -129,6 +129,15 @@ public static class EventKnowledgeBase
             "Restore points were deleted",
             "System Restore shadow copies were deleted, usually because the drive ran low on space.",
             "Free up disk space if you rely on System Restore.");
+        Add("volsnap", 35, Severity.Info, Categories.Storage,
+            "System Restore storage couldn't grow",
+            "Shadow copies were aborted because their storage area couldn't grow (usually low disk space).",
+            "Free up disk space if you rely on System Restore.");
+        Add("WinREAgent", 4502, Severity.Warning, Categories.Updates,
+            "The Windows Recovery Environment update failed",
+            "Windows couldn't update its recovery environment (WinRE), the tools used for Startup Repair and Reset this PC. " +
+            "The usual cause is a recovery partition that is too small for the update, or a full system drive.",
+            "Free up space on C: first. If it keeps failing, Microsoft's guide 'Instructions to manually resize your partition to install the WinRE update' explains how to enlarge the recovery partition. Only do this with a backup.");
         Add("volsnap", 36, Severity.Info, Categories.Storage,
             "Restore points were aborted",
             "Shadow copies were aborted because there wasn't enough space.",

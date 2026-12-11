@@ -85,7 +85,12 @@ public sealed class CrashArtifactsCheck : IDiagnosticCheck
                 var reports = new DirectoryInfo(lkr).GetFiles("*.dmp", SearchOption.AllDirectories)
                     .Where(f => f.LastWriteTime >= since).ToList();
                 foreach (var r in reports) ctx.ScannedFiles.Add(r.FullName);
-                foreach (var g in reports.GroupBy(r => r.Directory?.Name ?? "LiveKernelReports"))
+                // Reports sit either in a per-component subfolder (WATCHDOG\...) or in the root named "WATCHDOG-20260101-1200.dmp".
+                static string Component(FileInfo r, string root) =>
+                    string.Equals(r.DirectoryName?.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+                        ? r.Name.Split('-', '_', '.')[0]
+                        : r.Directory?.Name ?? "LiveKernelReports";
+                foreach (var g in reports.GroupBy(r => Component(r, lkr), StringComparer.OrdinalIgnoreCase))
                 {
                     var (what, advice) = g.Key.ToUpperInvariant() switch
                     {
@@ -96,14 +101,17 @@ public sealed class CrashArtifactsCheck : IDiagnosticCheck
                         _ => ($"a kernel component ({g.Key}) hung", "Update the driver related to this component."),
                     };
                     var latest = g.Max(x => x.LastWriteTime);
+                    var size = g.Sum(x => x.Length);
+                    var big = size >= 1L * 1024 * 1024 * 1024;
                     var f = new Finding
                     {
                         Severity = g.Count() >= 3 ? Severity.Warning : Severity.Info,
                         Category = g.Key.Contains("WATCHDOG", StringComparison.OrdinalIgnoreCase) ? Categories.Graphics : Categories.Devices,
                         Title = $"Windows recovered from a hang {Fmt.Plural(g.Count(), "time")} ({g.Key})",
-                        Detail = $"Windows detected that {what} and recovered without a blue screen. Most recent: {Fmt.Ago(latest)}.",
-                        Recommendation = advice,
-                        Source = Path.Combine(lkr, g.Key),
+                        Detail = $"Windows detected that {what} and recovered without a blue screen. Most recent: {Fmt.Ago(latest)}." +
+                                 (big ? $" These dump files take up {Fmt.Bytes(size)}." : ""),
+                        Recommendation = advice + (big ? $" Once you've dealt with the cause, you can delete the dump files in {lkr} to get that space back." : ""),
+                        Source = lkr,
                     };
                     foreach (var r in g.OrderByDescending(x => x.LastWriteTime).Take(5))
                         f.Evidence.Add($"{r.LastWriteTime:yyyy-MM-dd HH:mm}  {r.Name}  ({Fmt.Bytes(r.Length)})");

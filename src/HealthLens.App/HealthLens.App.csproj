@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>HealthLens</AssemblyName>
+    <RootNamespace>HealthLens.App</RootNamespace>
+    <Product>HealthLens</Product>
+    <Description>Read-only Windows health scanner</Description>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HealthLens.Core\HealthLens.Core.csproj" />
+  </ItemGroup>
+
+</Project>

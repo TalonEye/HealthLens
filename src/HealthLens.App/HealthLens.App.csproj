@@ -10,9 +10,16 @@
     <RootNamespace>HealthLens.App</RootNamespace>
     <Product>HealthLens</Product>
     <Description>Read-only Windows health scanner</Description>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Company>TalonEye</Company>
+    <!-- Icon shown for HealthLens.exe in Explorer, the taskbar and Start. Rebuild it with assets\make-icon.ps1. -->
+    <ApplicationIcon>..\..\assets\HealthLens.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Same icon for the window's title bar. -->
+    <Resource Include="..\..\assets\HealthLens.ico" Link="HealthLens.ico" />
+  </ItemGroup>
 
   <!-- Release build: one self-contained HealthLens.exe that runs without installing .NET.
        Used by `dotnet publish -c Release -r win-x64` (see publish.ps1 and .github/workflows/release.yml). -->

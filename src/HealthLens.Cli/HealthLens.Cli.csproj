@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>HealthLens.Cli</AssemblyName>
+    <ApplicationIcon>..\..\assets\HealthLens.ico</ApplicationIcon>
+    <Version>0.1.1</Version>
   </PropertyGroup>
 
   <ItemGroup>

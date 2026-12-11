@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:HealthLens.App"
         Title="HealthLens: Windows health scanner" Width="1320" Height="880" MinWidth="1000" MinHeight="640"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Icon="/HealthLens;component/HealthLens.ico">
 
     <Window.Resources>
         <Style x:Key="Section" TargetType="TextBlock">

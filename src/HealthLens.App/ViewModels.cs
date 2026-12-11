@@ -50,8 +50,10 @@ internal static class Look
 
 public sealed class FindingVm
 {
-    public FindingVm(Finding f) => Model = f;
+    public FindingVm(Finding f, bool isNew = false) { Model = f; IsNew = isNew; }
     public Finding Model { get; }
+    /// <summary>True when this problem wasn't in the previous scan.</summary>
+    public bool IsNew { get; }
     public string Title => Model.Title;
     public string Detail => Model.Detail;
     public string Recommendation => Model.Recommendation ?? "";
@@ -65,8 +67,6 @@ public sealed class FindingVm
     public Brush Accent => Look.For(Model.Severity);
     public string Glyph => Look.Glyph(Model.Severity);
 }
-
-public sealed record ProcessVm(string Name, string Value);
 
 public sealed class LiveEventVm
 {
@@ -89,14 +89,25 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<string> Categories { get; } = new() { AllCategories };
     public ObservableCollection<LogSourceSummary> Logs { get; } = new();
     public ObservableCollection<string> Files { get; } = new();
-    public ObservableCollection<ProcessVm> TopCpu { get; } = new();
-    public ObservableCollection<ProcessVm> TopMemory { get; } = new();
     public ObservableCollection<LiveEventVm> LiveEvents { get; } = new();
+    public ObservableCollection<ProcessRowVm> Processes { get; } = new();
+    public ListCollectionView ProcessesView { get; }
+    public ObservableCollection<HistoryRowVm> HistoryRows { get; } = new();
+    public ObservableCollection<ChangeVm> Changes { get; } = new();
 
     public MainViewModel()
     {
         FindingsView = CollectionViewSource.GetDefaultView(Findings);
         FindingsView.Filter = o => o is FindingVm f && Matches(f);
+
+        ProcessesView = (ListCollectionView)CollectionViewSource.GetDefaultView(Processes);
+        ProcessesView.Filter = o => o is ProcessRowVm p && MatchesProcess(p);
+        ProcessesView.SortDescriptions.Add(new SortDescription(nameof(ProcessRowVm.Cpu), ListSortDirection.Descending));
+        // Re-sort as values change, for whichever column the user sorts by.
+        foreach (var p in new[] { nameof(ProcessRowVm.Cpu), nameof(ProcessRowVm.Memory), nameof(ProcessRowVm.DiskRate), nameof(ProcessRowVm.Gpu),
+                                  nameof(ProcessRowVm.Connections), nameof(ProcessRowVm.Threads), nameof(ProcessRowVm.Handles) })
+            ProcessesView.LiveSortingProperties.Add(p);
+        ProcessesView.IsLiveSorting = true;
     }
 
     // ---- Scan state ----
@@ -176,10 +187,11 @@ public sealed class MainViewModel : Observable
                || f.EvidenceText.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
-    public void Load(ScanResult r)
+    public void Load(ScanResult r, ISet<string>? newKeys = null)
     {
         Findings.Clear();
-        foreach (var f in r.Findings) Findings.Add(new FindingVm(f));
+        foreach (var f in r.Findings)
+            Findings.Add(new FindingVm(f, newKeys?.Contains(Core.History.ScanHistory.Key(f.Category, f.Title)) == true));
         var keep = SelectedCategory;
         Categories.Clear();
         Categories.Add(AllCategories);
@@ -201,9 +213,12 @@ public sealed class MainViewModel : Observable
 
     // ---- Live monitor ----
     private const int History = 60;
-    private readonly Queue<double> _cpuH = new(), _ramH = new(), _diskH = new();
+    private readonly Queue<double> _cpuH = new(), _ramH = new(), _diskH = new(), _gpuH = new();
 
-    private string _cpuText = "–", _ramText = "–", _diskText = "–", _netText = "–", _ramDetail = "";
+    private string _cpuText = "–", _ramText = "–", _diskText = "–", _netText = "–", _ramDetail = "", _gpuText = "–";
+    public string GpuText { get => _gpuText; set => Set(ref _gpuText, value); }
+    private double[]? _gpuVals;
+    public double[]? GpuValues { get => _gpuVals; set => Set(ref _gpuVals, value); }
     public string CpuText { get => _cpuText; set => Set(ref _cpuText, value); }
     public string RamText { get => _ramText; set => Set(ref _ramText, value); }
     public string RamDetail { get => _ramDetail; set => Set(ref _ramDetail, value); }
@@ -217,7 +232,7 @@ public sealed class MainViewModel : Observable
 
     private int _liveProblemCount;
     public int LiveProblemCount { get => _liveProblemCount; set { Set(ref _liveProblemCount, value); Raise(nameof(LiveHeader)); Raise(nameof(NoLiveEvents)); } }
-    public string LiveHeader => LiveProblemCount > 0 ? $"Live monitor ({LiveProblemCount} new)" : "Live monitor";
+    public string LiveHeader => LiveProblemCount > 0 ? $"Live events ({LiveProblemCount} new)" : "Live events";
     public bool NoLiveEvents => LiveEvents.Count == 0;
 
     public void Apply(LiveSnapshot s)
@@ -229,10 +244,93 @@ public sealed class MainViewModel : Observable
         DiskText = $"{s.DiskActivePercent:0}%";
         NetText = $"↓ {Fmt.Bytes(s.NetDownBytesPerSec)}/s   ↑ {Fmt.Bytes(s.NetUpBytesPerSec)}/s";
         CpuValues = _cpuH.ToArray(); RamValues = _ramH.ToArray(); DiskValues = _diskH.ToArray();
+        Push(_gpuH, s.GpuPercent);
+        GpuValues = _gpuH.ToArray();
+        GpuText = s.GpuAvailable ? $"{s.GpuPercent:0}%" : "n/a";
+        TotalRam = s.MemoryTotal;
+        LatestConnections = s.Connections;
 
-        Replace(TopCpu, s.TopCpu.Where(p => p.CpuPercent >= 0.1).Select(p => new ProcessVm(p.Name, $"{p.CpuPercent:0.0}%")));
-        Replace(TopMemory, s.TopMemory.Select(p => new ProcessVm(p.Name, Fmt.Bytes(p.MemoryBytes))));
-        CpuIdle = TopCpu.Count == 0;
+        // Update rows in place (keeps the selection and scroll position), add new processes, drop exited ones.
+        var seen = new HashSet<int>();
+        foreach (var p in s.Processes)
+        {
+            seen.Add(p.Pid);
+            if (!_rows.TryGetValue(p.Pid, out var row) || row.Name != p.Name)
+            {
+                if (row is not null) Processes.Remove(row);
+                row = new ProcessRowVm(p.Pid, p.Name);
+                _rows[p.Pid] = row;
+                Processes.Add(row);
+            }
+            row.Update(p);
+        }
+        foreach (var gone in _rows.Where(kv => !seen.Contains(kv.Key)).ToList())
+        {
+            Processes.Remove(gone.Value);
+            _rows.Remove(gone.Key);
+        }
+        ProcessCountText = $"{Processes.Count} processes";
+        Detail?.RefreshLive();
+    }
+
+    // ---- Process table & details ----
+    private readonly Dictionary<int, ProcessRowVm> _rows = new();
+    public ulong TotalRam { get; private set; }
+    public IReadOnlyList<NetConnection> LatestConnections { get; private set; } = Array.Empty<NetConnection>();
+
+    private string _processCountText = "";
+    public string ProcessCountText { get => _processCountText; set => Set(ref _processCountText, value); }
+
+    private string _processFilter = "";
+    public string ProcessFilter { get => _processFilter; set { if (Set(ref _processFilter, value)) ProcessesView.Refresh(); } }
+
+    private bool MatchesProcess(ProcessRowVm p) =>
+        string.IsNullOrWhiteSpace(ProcessFilter) || p.Name.Contains(ProcessFilter.Trim(), StringComparison.OrdinalIgnoreCase)
+                                                 || p.Pid.ToString() == ProcessFilter.Trim();
+
+    private ProcessRowVm? _selected;
+    public ProcessRowVm? SelectedProcess { get => _selected; set { if (Set(ref _selected, value)) Raise(nameof(NoSelection)); } }
+    public bool NoSelection => SelectedProcess is null;
+
+    private ProcessDetailVm? _detail;
+    public ProcessDetailVm? Detail { get => _detail; set { Set(ref _detail, value); Raise(nameof(HasDetail)); } }
+    public bool HasDetail => Detail is not null;
+
+    private bool _inspecting;
+    public bool Inspecting { get => _inspecting; set => Set(ref _inspecting, value); }
+
+    // ---- History ----
+    private double[]? _scoreTrend;
+    public double[]? ScoreTrend { get => _scoreTrend; set => Set(ref _scoreTrend, value); }
+    private string _comparison = "No earlier scans yet.";
+    public string ComparisonSummary { get => _comparison; set => Set(ref _comparison, value); }
+    private string _comparisonNote = "";
+    public string ComparisonNote { get => _comparisonNote; set { Set(ref _comparisonNote, value); Raise(nameof(HasComparisonNote)); } }
+    public bool HasComparisonNote => !string.IsNullOrEmpty(ComparisonNote);
+    public bool NoChanges => Changes.Count == 0;
+    public string HistoryHeader => HistoryRows.Count == 0 ? "History" : $"History ({HistoryRows.Count})";
+    private string _trendText = "";
+    public string TrendText { get => _trendText; set => Set(ref _trendText, value); }
+
+    public void SetHistory(IReadOnlyList<Core.History.ScanRecord> newestFirst, Core.History.ScanComparison cmp, bool currentElevated)
+    {
+        HistoryRows.Clear();
+        for (int i = 0; i < newestFirst.Count; i++) HistoryRows.Add(new HistoryRowVm(newestFirst[i], i == 0));
+        var chronological = newestFirst.Take(60).Reverse().ToList();
+        ScoreTrend = chronological.Select(r => (double)r.Score).ToArray();
+        TrendText = chronological.Count < 2 ? "Run more scans to see a trend."
+            : $"Health score over the last {chronological.Count} scans: {chronological[0].Score} → {chronological[^1].Score}";
+
+        Changes.Clear();
+        foreach (var f in cmp.New) Changes.Add(new ChangeVm("NEW", f.Title, f.Category, Look.For(f.Severity)));
+        foreach (var f in cmp.Worse) Changes.Add(new ChangeVm("WORSE", f.Title, f.Category, Look.For(f.Severity)));
+        foreach (var f in cmp.Resolved) Changes.Add(new ChangeVm("FIXED", f.Title, f.Category, Look.Good));
+        ComparisonSummary = cmp.Previous is null ? cmp.Summary : $"Compared with the scan from {cmp.Previous.StartedAt:ddd d MMM HH:mm}. {cmp.Summary}";
+        ComparisonNote = cmp.ElevationDiffers(currentElevated)
+            ? $"The previous scan ran as {(cmp.Previous!.WasElevated ? "administrator" : "a standard user")}, so some differences may come from that."
+            : "";
+        Raise(nameof(NoChanges));
+        Raise(nameof(HistoryHeader));
     }
 
     public void Add(LiveEvent e)
@@ -245,12 +343,4 @@ public sealed class MainViewModel : Observable
 
     private static void Push(Queue<double> q, double v) { q.Enqueue(Math.Clamp(v, 0, 100)); while (q.Count > History) q.Dequeue(); }
 
-    private static void Replace(ObservableCollection<ProcessVm> target, IEnumerable<ProcessVm> items)
-    {
-        target.Clear();
-        foreach (var i in items) target.Add(i);
-    }
-
-    private bool _cpuIdle;
-    public bool CpuIdle { get => _cpuIdle; set => Set(ref _cpuIdle, value); }
 }

@@ -2,11 +2,100 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HealthLens.App"
-        Title="HealthLens: Windows health scanner" Width="1180" Height="820" MinWidth="900" MinHeight="600"
+        Title="HealthLens: Windows health scanner" Width="1320" Height="880" MinWidth="1000" MinHeight="640"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13"
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,18,0,6"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        </Style>
+        <Style x:Key="Small" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{StaticResource SubText}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Bar" TargetType="ProgressBar">
+            <Setter Property="Height" Value="5"/>
+            <Setter Property="Maximum" Value="1"/>
+            <Setter Property="Background" Value="#2A303C"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+        </Style>
+
+        <!-- Dark DataGrid used by the process table and the logs table -->
+        <Style x:Key="DarkGrid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="RowBackground" Value="{StaticResource Panel}"/>
+            <Setter Property="AlternatingRowBackground" Value="{StaticResource Card}"/>
+            <Setter Property="Foreground" Value="{StaticResource BodyText}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="GridLinesVisibility" Value="None"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="RowHeight" Value="26"/>
+            <Setter Property="ColumnHeaderStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{StaticResource Card}"/>
+                        <Setter Property="Foreground" Value="{StaticResource SubText}"/>
+                        <Setter Property="Padding" Value="10,6"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="RowStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#24324A"/>
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource CardHover}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="CellStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Padding" Value="10,0"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridCell">
+                                    <Border Padding="{TemplateBinding Padding}" Background="Transparent">
+                                        <ContentPresenter VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NumCell" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+
         <DataTemplate x:Key="FindingCard" DataType="{x:Type local:FindingVm}">
             <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,10">
                 <Grid>
@@ -19,7 +108,13 @@
                     <TextBlock Grid.Column="1" Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="20"
                                Foreground="{Binding Accent}" Margin="14,15,0,0" VerticalAlignment="Top"/>
                     <StackPanel Grid.Column="2" Margin="12,12,18,14">
-                        <TextBlock Text="{Binding Header}" FontSize="11" Foreground="{StaticResource SubText}" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Header}" FontSize="11" Foreground="{StaticResource SubText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Border Background="{StaticResource Accent}" CornerRadius="3" Padding="5,0" Margin="8,0,0,0"
+                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}" ToolTip="Not found in the previous scan">
+                                <TextBlock Text="NEW" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                            </Border>
+                        </StackPanel>
                         <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,5"/>
                         <TextBlock Text="{Binding Detail}" Foreground="{StaticResource BodyText}" TextWrapping="Wrap" LineHeight="19"/>
                         <Border Background="{StaticResource RecBg}" CornerRadius="6" Padding="10,8" Margin="0,10,0,0"
@@ -42,12 +137,19 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="ProcRow" DataType="{x:Type local:ProcessVm}">
-            <Grid Margin="0,3">
+        <DataTemplate x:Key="MappedRow" DataType="{x:Type local:MappedItemVm}">
+            <Grid Margin="0,2" ToolTip="{Binding Folder}">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource BodyText}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Value}" FontFamily="Cascadia Mono, Consolas" Margin="10,0,0,0"/>
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource BodyText}"/>
+                    <TextBlock Text="{Binding Folder}" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Size}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="10,0,0,0"/>
             </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="MonoLine">
+            <TextBlock Text="{Binding}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{StaticResource BodyText}" TextTrimming="CharacterEllipsis" Margin="0,1"/>
         </DataTemplate>
     </Window.Resources>
 
@@ -63,7 +165,7 @@
         <DockPanel>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                 <Button Style="{StaticResource Btn}" Click="RestartAsAdmin_Click" Visibility="{Binding ShowAdminButton, Converter={StaticResource BoolToVis}}"
-                        ToolTip="Some logs, crash dumps and drive health data can only be read by an administrator.">
+                        ToolTip="Some logs, crash dumps, drive health data and process details can only be read by an administrator.">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE7EF;" FontFamily="{StaticResource Icons}" Margin="0,1,8,0"/>
                         <TextBlock Text="Restart as administrator"/>
@@ -137,7 +239,7 @@
         </UniformGrid>
 
         <!-- Tabs -->
-        <TabControl Grid.Row="3" Background="Transparent" BorderThickness="0" Padding="0,12,0,0">
+        <TabControl Grid.Row="3" x:Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0,12,0,0">
 
             <!-- Findings -->
             <TabItem Header="Findings">
@@ -194,137 +296,340 @@
                 </Grid>
             </TabItem>
 
-            <!-- Live monitor -->
-            <TabItem Header="{Binding LiveHeader}" x:Name="LiveTab">
+            <!-- Live monitor: system graphs, every process, and a detail panel for the selected one -->
+            <TabItem Header="Live monitor" x:Name="LiveTab">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <UniformGrid Columns="4" Margin="0,0,0,12">
+                    <UniformGrid Columns="5" Margin="0,0,0,12">
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
                             <StackPanel>
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CpuText}" FontSize="20" FontWeight="SemiBold"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CpuText}" FontSize="18" FontWeight="SemiBold"/>
                                     <TextBlock Text="CPU" Foreground="{StaticResource SubText}" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <local:Sparkline Values="{Binding CpuValues}" Height="56" Margin="0,8,0,0" Stroke="#4F8CFF"/>
+                                <local:Sparkline Values="{Binding CpuValues}" Height="40" Margin="0,6,0,0" Stroke="#4F8CFF"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
                             <StackPanel>
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding RamText}" FontSize="20" FontWeight="SemiBold"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding RamText}" FontSize="18" FontWeight="SemiBold"/>
                                     <TextBlock Text="Memory" Foreground="{StaticResource SubText}" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <local:Sparkline Values="{Binding RamValues}" Height="56" Margin="0,8,0,0" Stroke="#B07CFF"/>
-                                <TextBlock Text="{Binding RamDetail}" Foreground="{StaticResource SubText}" FontSize="11" Margin="0,4,0,0"/>
+                                <local:Sparkline Values="{Binding RamValues}" Height="40" Margin="0,6,0,0" Stroke="#B07CFF"/>
+                                <TextBlock Text="{Binding RamDetail}" Style="{StaticResource Small}" Margin="0,3,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
                             <StackPanel>
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DiskText}" FontSize="20" FontWeight="SemiBold"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DiskText}" FontSize="18" FontWeight="SemiBold"/>
                                     <TextBlock Text="Disk activity" Foreground="{StaticResource SubText}" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <local:Sparkline Values="{Binding DiskValues}" Height="56" Margin="0,8,0,0" Stroke="#3CCB7F"/>
+                                <local:Sparkline Values="{Binding DiskValues}" Height="40" Margin="0,6,0,0" Stroke="#3CCB7F"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding GpuText}" FontSize="18" FontWeight="SemiBold"/>
+                                    <TextBlock Text="GPU" Foreground="{StaticResource SubText}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <local:Sparkline Values="{Binding GpuValues}" Height="40" Margin="0,6,0,0" Stroke="#F2B134"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardBorder}">
                             <StackPanel>
                                 <TextBlock Text="Network" Foreground="{StaticResource SubText}"/>
-                                <TextBlock Text="{Binding NetText}" FontSize="16" FontWeight="SemiBold" Margin="0,18,0,0" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding NetText}" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </UniformGrid>
 
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="260"/>
-                            <ColumnDefinition Width="260"/>
-                            <ColumnDefinition/>
+                            <ColumnDefinition Width="*" MinWidth="480"/>
+                            <ColumnDefinition Width="500"/>
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
-                            <StackPanel>
-                                <TextBlock Text="Top CPU users" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                <ItemsControl ItemsSource="{Binding TopCpu}" ItemTemplate="{StaticResource ProcRow}"/>
-                                <TextBlock Text="Everything is idle." Foreground="{StaticResource SubText}"
-                                           Visibility="{Binding CpuIdle, Converter={StaticResource BoolToVis}}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="1" Style="{StaticResource CardBorder}" Margin="0,0,10,0">
-                            <StackPanel>
-                                <TextBlock Text="Top memory users" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                <ItemsControl ItemsSource="{Binding TopMemory}" ItemTemplate="{StaticResource ProcRow}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+
+                        <!-- Process table -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0" Padding="0">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="Problems logged since HealthLens opened" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                <Grid>
-                                    <TextBlock Text="Watching the System and Application logs. New errors appear here the moment Windows records them."
-                                               Foreground="{StaticResource SubText}" TextWrapping="Wrap"
-                                               Visibility="{Binding NoLiveEvents, Converter={StaticResource BoolToVis}}"/>
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl ItemsSource="{Binding LiveEvents}">
+                                <DockPanel DockPanel.Dock="Top" Margin="14,10,14,10">
+                                    <Grid DockPanel.Dock="Right" Width="200">
+                                        <TextBox x:Name="ProcSearch" Style="{StaticResource SearchBox}" Text="{Binding ProcessFilter, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Text="Filter by name or PID…" Foreground="{StaticResource SubText}" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=ProcSearch}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                    <TextBlock Text="Processes" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding ProcessCountText}" Foreground="{StaticResource SubText}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="· click a process to see what it's doing · click a column to sort" Style="{StaticResource Small}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <DataGrid Style="{StaticResource DarkGrid}" ItemsSource="{Binding ProcessesView}" SelectedItem="{Binding SelectedProcess}"
+                                          SelectionChanged="Process_SelectionChanged" BorderThickness="0" EnableRowVirtualization="True">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name" Width="*"/>
+                                        <DataGridTextColumn Header="PID" Binding="{Binding Pid}" SortMemberPath="Pid" Width="62" ElementStyle="{StaticResource NumCell}"/>
+                                        <DataGridTextColumn Header="CPU" Binding="{Binding CpuText}" SortMemberPath="Cpu" Width="66" ElementStyle="{StaticResource NumCell}" SortDirection="Descending"/>
+                                        <DataGridTextColumn Header="Memory" Binding="{Binding MemoryText}" SortMemberPath="Memory" Width="86" ElementStyle="{StaticResource NumCell}"/>
+                                        <DataGridTextColumn Header="Disk" Binding="{Binding DiskText}" SortMemberPath="DiskRate" Width="90" ElementStyle="{StaticResource NumCell}"/>
+                                        <DataGridTextColumn Header="GPU" Binding="{Binding GpuText}" SortMemberPath="Gpu" Width="60" ElementStyle="{StaticResource NumCell}"/>
+                                        <DataGridTextColumn Header="Net" Binding="{Binding NetText}" SortMemberPath="Connections" Width="48" ElementStyle="{StaticResource NumCell}"/>
+                                        <DataGridTextColumn Header="Threads" Binding="{Binding Threads}" SortMemberPath="Threads" Width="76" ElementStyle="{StaticResource NumCell}"/>
+                                        <DataGridTextColumn Header="Handles" Binding="{Binding Handles}" SortMemberPath="Handles" Width="70" ElementStyle="{StaticResource NumCell}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Selected process details -->
+                        <Border Grid.Column="1" Style="{StaticResource CardBorder}" Padding="0">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30"
+                                            Visibility="{Binding NoSelection, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource Icons}" FontSize="34" HorizontalAlignment="Center" Foreground="{StaticResource Accent}"/>
+                                    <TextBlock Text="Select a process" FontSize="16" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+                                    <TextBlock Text="You'll see what it's using right now (CPU, memory, disk, GPU, network) and what it holds in memory: its code, data, mapped files and threads."
+                                               Style="{StaticResource Small}" TextAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Text="Reading process details…" Foreground="{StaticResource SubText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding Inspecting, Converter={StaticResource BoolToVis}}"/>
+
+                                <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel DataContext="{Binding Detail}" Margin="18,14,18,16">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,4" Click="RefreshDetail_Click" ToolTip="Read the memory map, modules, threads and connections again">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xE72C;" FontFamily="{StaticResource Icons}" Margin="0,1,6,0"/>
+                                                    <TextBlock Text="Refresh"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Small}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border Background="#2A2416" CornerRadius="6" Padding="10,6" Margin="0,10,0,0" Visibility="{Binding HasLimitation, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding Limitation}" Foreground="#F2B134" TextWrapping="Wrap" FontSize="12"/>
+                                        </Border>
+
+                                        <!-- Live usage -->
+                                        <TextBlock Text="What it's using right now" Style="{StaticResource Section}"/>
+                                        <ItemsControl ItemsSource="{Binding Parts}">
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type local:LiveEventVm}">
+                                                <DataTemplate DataType="{x:Type local:PartVm}">
                                                     <Grid Margin="0,0,0,10">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                            <ColumnDefinition/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" Foreground="{Binding Accent}" Margin="0,2,10,0"/>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" Foreground="{Binding Brush}" FontSize="15" Margin="0,1,0,0"/>
                                                         <StackPanel Grid.Column="1">
-                                                            <TextBlock TextWrapping="Wrap">
-                                                                <Run Text="{Binding Time, Mode=OneWay}" Foreground="{StaticResource SubText}"/>
-                                                                <Run Text="  "/><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                            </TextBlock>
-                                                            <TextBlock Text="{Binding Message}" Foreground="{StaticResource BodyText}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0"/>
-                                                            <TextBlock Text="{Binding Source}" Foreground="{StaticResource SubText}" FontSize="11"/>
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas"/>
+                                                                <TextBlock Text="{Binding Part}"/>
+                                                            </DockPanel>
+                                                            <ProgressBar Style="{StaticResource Bar}" Value="{Binding Fraction, Mode=OneWay}" Foreground="{Binding Brush}"/>
+                                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                    </ScrollViewer>
-                                </Grid>
-                            </DockPanel>
+                                        <TextBlock Text="CPU use over the last 2 minutes (scaled to its peak)" Style="{StaticResource Small}"/>
+                                        <local:Sparkline Values="{Binding Row.CpuHistory}" AutoScale="True" Height="44" Margin="0,4,0,0" Stroke="#4F8CFF"/>
+
+                                        <!-- Identity -->
+                                        <TextBlock Text="About this process" Style="{StaticResource Section}"/>
+                                        <ItemsControl ItemsSource="{Binding Facts}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,6">
+                                                        <TextBlock Text="{Binding Key}" Style="{StaticResource Small}"/>
+                                                        <TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Background="Transparent" BorderThickness="0"
+                                                                 Foreground="{StaticResource BodyText}" Padding="0" FontSize="12"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <!-- Memory map -->
+                                        <TextBlock Text="What it's holding in memory" Style="{StaticResource Section}"/>
+                                        <TextBlock Style="{StaticResource Small}" Margin="0,0,0,8"
+                                                   Text="Committed memory by kind, from a walk of its address space. 'Reserved' is address space set aside for later; it doesn't use RAM yet."/>
+                                        <TextBlock Text="The memory map isn't available for this process.">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Small}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasMemoryMap}" Value="False">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <ItemsControl ItemsSource="{Binding MemoryKinds}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type local:MemoryKindVm}">
+                                                    <StackPanel Margin="0,0,0,10">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Committed}" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas"/>
+                                                            <TextBlock Text="{Binding Kind}"/>
+                                                        </DockPanel>
+                                                        <ProgressBar Style="{StaticResource Bar}" Value="{Binding Fraction, Mode=OneWay}" Foreground="{Binding Brush}"/>
+                                                        <TextBlock Style="{StaticResource Small}" Margin="0,3,0,0">
+                                                            <Run Text="{Binding Description, Mode=OneWay}"/> <Run Text="{Binding Reserved, Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding MemoryProtection}" Style="{StaticResource Small}"/>
+
+                                        <TextBlock Text="{Binding ModulesHeader}" Style="{StaticResource Section}"/>
+                                        <ItemsControl ItemsSource="{Binding Modules}" ItemTemplate="{StaticResource MappedRow}"/>
+
+                                        <TextBlock Text="{Binding MappedHeader}" Style="{StaticResource Section}"/>
+                                        <ItemsControl ItemsSource="{Binding MappedFiles}" ItemTemplate="{StaticResource MappedRow}"/>
+
+                                        <TextBlock Text="{Binding ThreadsHeader}" Style="{StaticResource Section}"/>
+                                        <ItemsControl ItemsSource="{Binding Threads}" ItemTemplate="{StaticResource MonoLine}"/>
+
+                                        <TextBlock Text="{Binding ConnectionsHeader}" Style="{StaticResource Section}"/>
+                                        <ItemsControl ItemsSource="{Binding Connections}" ItemTemplate="{StaticResource MonoLine}"/>
+
+                                        <TextBlock Text="{Binding InspectedAt}" Style="{StaticResource Small}" Margin="0,16,0,0"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
                         </Border>
                     </Grid>
                 </Grid>
             </TabItem>
 
+            <!-- Live events -->
+            <TabItem Header="{Binding LiveHeader}" x:Name="EventsTab">
+                <Border Style="{StaticResource CardBorder}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Problems logged since HealthLens opened" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <Grid>
+                            <TextBlock Text="Watching the System and Application logs. New errors appear here the moment Windows records them."
+                                       Foreground="{StaticResource SubText}" TextWrapping="Wrap"
+                                       Visibility="{Binding NoLiveEvents, Converter={StaticResource BoolToVis}}"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding LiveEvents}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:LiveEventVm}">
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" Foreground="{Binding Accent}" Margin="0,2,10,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock TextWrapping="Wrap">
+                                                        <Run Text="{Binding Time, Mode=OneWay}" Foreground="{StaticResource SubText}"/>
+                                                        <Run Text="  "/><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Message}" Foreground="{StaticResource BodyText}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0"/>
+                                                    <TextBlock Text="{Binding Source}" Foreground="{StaticResource SubText}" FontSize="11"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </TabItem>
+
+            <!-- History -->
+            <TabItem Header="{Binding HistoryHeader}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Health score over time" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding TrendText}" Style="{StaticResource Small}" Margin="0,2,0,6"/>
+                                <local:Sparkline Values="{Binding ScoreTrend}" Capacity="0" Height="80" Stroke="#4F8CFF"/>
+                                <TextBlock Text="Past scans" FontWeight="SemiBold" Margin="0,16,0,6"/>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" Margin="0,8,0,0"
+                                       Text="Each scan's results are saved in %LOCALAPPDATA%\HealthLens\History (the newest 100 are kept)."/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding HistoryRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:HistoryRowVm}">
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Score}" FontSize="22" FontWeight="Bold" Foreground="{Binding ScoreBrush}" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding When}"/>
+                                                    <TextBlock Style="{StaticResource Small}">
+                                                        <Run Text="{Binding Counts, Mode=OneWay}"/> · <Run Text="{Binding Mode, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="What changed since the previous scan" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ComparisonSummary}" Style="{StaticResource Small}" Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding ComparisonNote}" FontSize="12" Foreground="#F2B134" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Visibility="{Binding HasComparisonNote, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                            <Grid Margin="0,12,0,0">
+                                <TextBlock Text="Nothing changed: the same problems were found." Style="{StaticResource Small}"
+                                           Visibility="{Binding NoChanges, Converter={StaticResource BoolToVis}}"/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Changes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type local:ChangeVm}">
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                    <Border Background="{Binding Brush}" CornerRadius="3" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0">
+                                                        <TextBlock Text="{Binding Label}" FontSize="10" FontWeight="Bold" Foreground="#0F1115"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Category}" Style="{StaticResource Small}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
             <!-- Logs scanned -->
             <TabItem Header="{Binding LogsHeader}">
-                <DataGrid ItemsSource="{Binding Logs}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
-                          Background="{StaticResource Panel}" RowBackground="{StaticResource Panel}" AlternatingRowBackground="{StaticResource Card}"
-                          Foreground="{StaticResource BodyText}" BorderBrush="{StaticResource Line}" GridLinesVisibility="None"
-                          CanUserResizeRows="False" SelectionMode="Single" RowHeight="26">
-                    <DataGrid.ColumnHeaderStyle>
-                        <Style TargetType="DataGridColumnHeader">
-                            <Setter Property="Background" Value="{StaticResource Card}"/>
-                            <Setter Property="Foreground" Value="{StaticResource SubText}"/>
-                            <Setter Property="Padding" Value="10,6"/>
-                            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
-                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                        </Style>
-                    </DataGrid.ColumnHeaderStyle>
-                    <DataGrid.CellStyle>
-                        <Style TargetType="DataGridCell">
-                            <Setter Property="BorderThickness" Value="0"/>
-                            <Setter Property="Padding" Value="10,0"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="DataGridCell">
-                                        <Border Padding="{TemplateBinding Padding}" Background="Transparent">
-                                            <ContentPresenter VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </DataGrid.CellStyle>
+                <DataGrid Style="{StaticResource DarkGrid}" ItemsSource="{Binding Logs}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Event log channel" Binding="{Binding Name}" Width="*"/>
                         <DataGridTextColumn Header="Critical" Binding="{Binding Critical}" Width="80"/>
@@ -340,7 +645,7 @@
                 <Border Style="{StaticResource CardBorder}">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                   Text="Crash dumps, kernel hang reports, Windows Error Reporting folders and system logs read during the last scan (all opened read-only)."/>
+                                   Text="Crash dumps, kernel hang reports, Windows Error Reporting folders, and Windows and program logs read during the last scan (all opened read-only)."/>
                         <ListBox ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource BodyText}"
                                  FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
                     </DockPanel>

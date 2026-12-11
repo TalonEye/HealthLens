@@ -38,6 +38,12 @@ Headless / scripted scan:
 dotnet run --project src\HealthLens.Cli -- --days 14 --html report.html
 ```
 
+Add `--no-history` to skip saving the scan. To see what one process is using (memory map, modules, threads, connections):
+
+```powershell
+dotnet run --project src\HealthLens.Cli -- --inspect explorer
+```
+
 ## Layout
 
 ```

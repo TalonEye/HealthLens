@@ -18,6 +18,9 @@ public sealed class Sparkline : FrameworkElement
     /// <summary>Number of samples the full width represents.</summary>
     public int Capacity { get; set; } = 60;
 
+    /// <summary>Scale the chart to its own peak (at least 5) instead of 0–100, for small values like one process's CPU.</summary>
+    public bool AutoScale { get; set; }
+
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
@@ -29,9 +32,11 @@ public sealed class Sparkline : FrameworkElement
 
         var v = Values;
         if (v is null || v.Length < 2) return;
-        double step = w / (Capacity - 1);
+        // Capacity 0 stretches whatever points there are across the full width (used for the score trend).
+        double step = w / ((Capacity > 1 ? Capacity : v.Length) - 1);
         double x0 = w - (v.Length - 1) * step;
-        Point P(int i) => new(x0 + i * step, h - Math.Clamp(v[i], 0, 100) / 100.0 * (h - 2) - 1);
+        double max = AutoScale ? Math.Max(5, Math.Ceiling(v.Max() / 5) * 5) : 100;
+        Point P(int i) => new(x0 + i * step, h - Math.Clamp(v[i], 0, max) / max * (h - 2) - 1);
 
         var line = new StreamGeometry();
         using (var c = line.Open())

@@ -6,8 +6,6 @@ using HealthLens.Core.Knowledge;
 
 namespace HealthLens.Core.Monitoring;
 
-public sealed record ProcessUsage(string Name, int Pid, double CpuPercent, long MemoryBytes);
-
 public sealed record LiveSnapshot(
     DateTime Time,
     double CpuPercent,
@@ -17,8 +15,10 @@ public sealed record LiveSnapshot(
     double DiskActivePercent,
     double NetDownBytesPerSec,
     double NetUpBytesPerSec,
-    IReadOnlyList<ProcessUsage> TopCpu,
-    IReadOnlyList<ProcessUsage> TopMemory);
+    double GpuPercent,
+    bool GpuAvailable,
+    IReadOnlyList<ProcessSample> Processes,
+    IReadOnlyList<NetConnection> Connections);
 
 public sealed record LiveEvent(DateTime Time, Severity Severity, string Log, string Provider, int Id, string Title, string Message);
 
@@ -35,7 +35,7 @@ public sealed class LiveMonitor : IDisposable
     private Timer? _timer;
     private PerformanceCounter? _cpu, _disk;
     private readonly List<EventLogWatcher> _watchers = new();
-    private Dictionary<int, (TimeSpan Cpu, string Name)> _lastProc = new();
+    private readonly ProcessSampler _procs = new();
     private DateTime _lastSample;
     private long _lastRx, _lastTx;
     private int _busy;
@@ -48,7 +48,7 @@ public sealed class LiveMonitor : IDisposable
         catch { try { _cpu = new PerformanceCounter("Processor", "% Processor Time", "_Total"); _cpu.NextValue(); } catch { _cpu = null; } }
         try { _disk = new PerformanceCounter("PhysicalDisk", "% Idle Time", "_Total"); _disk.NextValue(); } catch { _disk = null; }
         (_lastRx, _lastTx) = NetTotals();
-        _lastProc = ProcTimes();
+        _procs.Sample(Array.Empty<NetConnection>()); // baseline for CPU / I/O / GPU deltas
         _lastSample = DateTime.UtcNow;
 
         foreach (var log in new[] { "System", "Application" })
@@ -106,47 +106,16 @@ public sealed class LiveMonitor : IDisposable
             var up = Math.Max(0, tx - _lastTx) / secs;
             (_lastRx, _lastTx) = (rx, tx);
 
-            // Per-process CPU from TotalProcessorTime deltas.
-            var cur = ProcTimes();
-            var cores = Environment.ProcessorCount;
-            var usage = new List<ProcessUsage>();
-            foreach (var p in Process.GetProcesses())
-            {
-                using (p)
-                {
-                    long ws = 0;
-                    try { ws = p.WorkingSet64; } catch { }
-                    double pct = 0;
-                    if (cur.TryGetValue(p.Id, out var c) && _lastProc.TryGetValue(p.Id, out var prev))
-                        pct = Math.Max(0, (c.Cpu - prev.Cpu).TotalSeconds / secs / cores * 100);
-                    if (p.Id != 0) usage.Add(new ProcessUsage(p.ProcessName, p.Id, pct, ws));
-                }
-            }
-            _lastProc = cur;
-
-            // Group multi-process apps (browsers, Discord, …) the way Task Manager does.
-            var grouped = usage.GroupBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(g => new ProcessUsage(g.Count() > 1 ? $"{g.Key} ({g.Count()})" : g.Key, g.First().Pid, g.Sum(x => x.CpuPercent), g.Sum(x => x.MemoryBytes)))
-                .ToList();
+            // Every process: CPU, memory, disk I/O, GPU and network connections.
+            var conns = NetConnections.All();
+            var processes = _procs.Sample(conns);
 
             Sampled?.Invoke(new LiveSnapshot(
                 DateTime.Now, cpu, mem.dwMemoryLoad, mem.ullTotalPhys - mem.ullAvailPhys, mem.ullTotalPhys, disk, down, up,
-                grouped.Where(u => u.Name != "Idle").OrderByDescending(u => u.CpuPercent).Take(8).ToList(),
-                grouped.OrderByDescending(u => u.MemoryBytes).Take(8).ToList()));
+                _procs.GpuTotalPercent, _procs.GpuAvailable, processes, conns));
         }
         catch { }
         finally { Interlocked.Exchange(ref _busy, 0); }
-    }
-
-    private static Dictionary<int, (TimeSpan Cpu, string Name)> ProcTimes()
-    {
-        var d = new Dictionary<int, (TimeSpan Cpu, string Name)>();
-        foreach (var p in Process.GetProcesses())
-            using (p)
-            {
-                try { d[p.Id] = (p.TotalProcessorTime, p.ProcessName); } catch { /* protected process */ }
-            }
-        return d;
     }
 
     private static (long Rx, long Tx) NetTotals()
